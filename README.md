@@ -1,142 +1,82 @@
 # NearMe Index
 
-NearMe Index is a university Big Data Analytics project for studying accessibility to
-essential facilities. The implementation is being developed incrementally according
-to the project master prompt.
+NearMe Index is a Python and Apache Spark project that estimates access to
+essential facilities in a study area. It generates a 1 km analysis grid,
+calculates distances to the nearest hospital, school, and bank, produces an
+accessibility score, and supports clustering, facility recommendations,
+benchmarking, and dashboard visualization.
 
-## Phase 1 scope
+The repository is primarily designed for Windows and includes Command Prompt
+helpers and sample/local data for running and testing the project.
 
-This repository currently contains:
+## Project workflow
 
-- project initialization;
-- a Windows-compatible environment verification script;
-- the initial project layout.
+1. Prepare and clean facility and population data.
+2. Generate a grid for the configured study area.
+3. Use Spark/PySpark to calculate nearest-facility distances.
+4. Export processed grid results to CSV.
+5. Run clustering and facility-placement analysis.
+6. View results in the Streamlit dashboard.
 
-No Hadoop, Hive, Java, Python, or Spark configuration is changed by this phase.
+## Repository layout
 
-## Environment verification
+- `ingestion/` - boundary, population, and OpenStreetMap data loaders.
+- `preprocessing/` - cleaning and geometry validation.
+- `grid/` - study-area grid generation.
+- `spark/` - PySpark processing pipeline.
+- `analytics/` - clustering and facility recommendations.
+- `benchmarking/` - local performance benchmarking.
+- `dashboard/` - Streamlit dashboard.
+- `storage/` - HDFS and Parquet helpers.
+- `hive/` - Hive table and query examples.
+- `data/` - raw, staging, and sample data.
+- `output/` - generated reports and analysis results.
+- `scripts/` - Windows and Python project helpers.
+- `tests/` - automated tests.
 
-Run:
+## Requirements
 
-```cmd
-scripts\verify_environment.cmd
-```
+- Windows Command Prompt
+- Python 3 with `pip`
+- Java (required by Spark)
+- Git (optional)
 
-The verifier reports required tools, environment variables, Spark/PySpark versions,
-and HDFS connectivity. A warning is not necessarily a failure: for example,
-`fs.defaultFS` should normally use a reachable name or address rather than
-`0.0.0.0` for a client connection.
+Hadoop and Hive are optional for the local pipeline. They are only needed when
+working with HDFS or Hive integration.
 
-## Current known environment finding
-
-The installed Hadoop configuration has:
-
-```xml
-<name>fs.defaultFS</name>
-<value>hdfs://0.0.0.0:19000</value>
-```
-
-`0.0.0.0` is appropriate for some listening/binding contexts, but it is not a
-reliable client endpoint. The Phase 1 HDFS check can therefore fail even when
-Hadoop is otherwise installed. Proposed changes must be made only after confirming
-the active NameNode binding and cluster/Docker/VM setup.
-
-## Incremental phases
-
-Implementation proceeds from environment verification through data, HDFS, Spark,
-Hive, analytics, benchmarking, dashboard, testing, and documentation. Later phases
-will introduce executable modules for each responsibility.
-
-## Phase 2: structure and configuration
-
-Run configuration tests:
+Install Python dependencies:
 
 ```cmd
-scripts\verify_phase2.cmd
+python -m pip install -r requirements.txt
 ```
 
-Run a local Spark compatibility check:
+If Java or Spark is not detected, install/configure it and verify `java`,
+`python`, and (for Hadoop/Hive use) `hadoop`, `hdfs`, and `hive` on `PATH`.
+
+## Quick start
+
+From the project root:
 
 ```cmd
-scripts\run_local_spark_check.cmd
-```
-
-Application settings are in `config/settings.py` and Spark settings are in
-`config/spark_config.py`. Override defaults without changing Hadoop or Hive
-configuration:
-
-```cmd
-set NEARME_HDFS_URI=hdfs://your-reachable-namenode:19000
-set NEARME_DISTRICT=Dharwad
-set NEARME_SPARK_MASTER=local[*]
-```
-
-The default HDFS URI is `hdfs://localhost:19000` and is an application fallback,
-not a verified cluster endpoint. Replace it with the active, reachable NameNode
-address after HDFS connectivity is diagnosed.
-
-The Dharwad bounding box is a configurable working area, not an authoritative
-district boundary. Phase 3 or 4 should load and validate an official boundary
-before analytical grid generation. Existing Hadoop `core-site.xml` and Hive
-configuration are not modified by this project.
-
-## Complete local pipeline
-
-Run the Spark pipeline:
-
-```cmd
+python -m pip install -r requirements.txt
+python -m pytest tests -q
 python spark\processing_pipeline.py
-```
-
-Export processed Parquet to CSV for supporting analytics:
-
-```cmd
 python scripts\export_processed.py
-```
-
-Run clustering and facility recommendations:
-
-```cmd
 scripts\run_advanced_analytics.cmd
-```
-
-Run the local benchmark:
-
-```cmd
-scripts\run_benchmark.cmd
-```
-
-Launch the dashboard (after installing dashboard dependencies):
-
-```cmd
 scripts\run_dashboard.cmd
 ```
 
-Hive SQL is in `hive\create_tables.sql` and `hive\accessibility_queries.sql`.
-The installed Hive/HDFS integration should be used only after the active,
-reachable NameNode and Hive metastore are verified.
+The Spark pipeline writes partitioned Parquet under `output\processed`.
+`export_processed.py` creates `output\grid_accessibility.csv`, which the
+analytics scripts and dashboard use.
 
-## Phase 3: data collection and preprocessing
+Open the Streamlit address printed in the terminal (normally
+`http://localhost:8501`) after starting the dashboard.
 
-Phase 3 processes local facility GeoJSON and district population CSV files without
-requiring a live API or HDFS. It can also collect OSM facilities through Overpass.
+## Data preparation
 
-Required facility GeoJSON format:
-
-- a `FeatureCollection` of `Point` features;
-- properties: `facility_id`, `category`, `source`, `district`, and optionally `name`;
-- supported categories: `hospital`, `clinic`, `school`, `bank`.
-
-Required population CSV columns:
-
-```text
-district,population,source,year
-```
-
-Population is treated as source-provided district data. The project does not infer
-individual 1 km cell populations or present district totals as cell-accurate values.
-
-Run offline preparation:
+Sample data is included in `data\sample` and `data\staging`. To prepare your own
+data with the offline/preparation helper:
 
 ```cmd
 scripts\prepare_phase3.cmd --facilities C:\path\facilities.geojson ^
@@ -144,7 +84,18 @@ scripts\prepare_phase3.cmd --facilities C:\path\facilities.geojson ^
   --boundary C:\path\boundary.geojson
 ```
 
-Collect live OSM facilities and process them:
+Facility GeoJSON must be a `FeatureCollection` containing `Point` features.
+Facility properties should include `facility_id`, `category`, `source`,
+`district`, and optionally `name`. The supported categories are `hospital`,
+`clinic`, `school`, and `bank`.
+
+Population CSV input should contain:
+
+```text
+district,population,source,year
+```
+
+To collect OpenStreetMap facilities from Overpass:
 
 ```cmd
 scripts\prepare_phase3.cmd --collect-osm ^
@@ -153,6 +104,85 @@ scripts\prepare_phase3.cmd --collect-osm ^
   --categories hospital,school,bank
 ```
 
-Outputs are written to `data\staging`; raw Overpass responses are written to
-`data\raw`. Do not add real facilities or population figures unless their source,
-license, attribution, and collection date are documented.
+Raw responses are stored in `data\raw` and prepared outputs in `data\staging`.
+Document the source, license, attribution, and collection date for any real-world
+data added to the project.
+
+## Windows helpers
+
+The repository provides these Command Prompt helpers:
+
+```text
+scripts\verify_environment.cmd       Check installed tools and environment
+scripts\verify_phase2.cmd            Run configuration checks
+scripts\run_local_spark_check.cmd    Check local Spark/PySpark compatibility
+scripts\prepare_phase3.cmd           Prepare or collect input data
+scripts\run_pipeline.cmd             Run preparation and the local pipeline
+scripts\run_advanced_analytics.cmd   Run clustering and recommendations
+scripts\run_benchmark.cmd            Run the local benchmark
+scripts\run_dashboard.cmd            Start the dashboard
+scripts\run_hive.cmd                 Run the Hive helper
+```
+
+Run `scripts\verify_environment.cmd` when diagnosing Java, Hadoop, HDFS, PySpark,
+or Hive setup.
+
+## Configuration
+
+Application settings are in `config\settings.py`. Defaults can be overridden
+with environment variables, for example:
+
+```cmd
+set NEARME_HDFS_URI=hdfs://your-reachable-namenode:19000
+set NEARME_DISTRICT=Dharwad
+set NEARME_SPARK_MASTER=local[*]
+set NEARME_GRID_CELL_SIZE_METERS=1000
+```
+
+The default HDFS URI is `hdfs://localhost:19000`; it is an application fallback,
+not an assertion that a local NameNode is running or reachable. HDFS is disabled
+for the default local pipeline unless integration is explicitly enabled.
+
+The default Dharwad bounding box is a configurable working area, not an
+authoritative district boundary. Use a validated official boundary for final
+district analysis.
+
+## Tests
+
+Run the full test suite:
+
+```cmd
+python -m pytest tests -q
+```
+
+## HDFS and Hive
+
+HDFS and Hive SQL are optional. Review `hive\create_tables.sql` and
+`hive\accessibility_queries.sql` for examples of external integration.
+
+Before using cluster storage or Hive:
+
+- Confirm the active, reachable NameNode address.
+- Confirm HDFS paths and permissions.
+- Confirm Hive metastore connectivity.
+- Do not assume `0.0.0.0` is a usable client endpoint.
+
+The project does not modify Hadoop `core-site.xml` or Hive configuration.
+
+## Notes and limitations
+
+- Population totals are source-provided district values and are not
+  1 km-grid-cell population estimates.
+- The study-area boundary and any bounding box should be validated before
+  publication or policy use.
+- Distances and accessibility scores depend on input facility coverage and
+  are not travel-time estimates.
+- Live Overpass collection requires network access and may be subject to
+  service availability and usage policies.
+- HDFS/Hive integration depends on the local or cluster environment and is
+  separate from the default local pipeline.
+
+## Additional documentation
+
+- `docs\NearMe_Index_Complete_Project_Explanation.md`
+- `docs\NearMe_Index_Viva_Questions.md`
