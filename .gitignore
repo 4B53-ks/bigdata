@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.idea/
+.vscode/
+logs/*
+!logs/.gitkeep
+output/*
+!output/.gitkeep
+data/raw/*
+!data/raw/.gitkeep
+data/staging/*
+!data/staging/.gitkeep
+data/sample/*
+!data/sample/.gitkeep
